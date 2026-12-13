@@ -115,6 +115,29 @@ def listdir_files(dirname, suffixes=None, exclude_filenames=None, prefixes=None)
         yield filename
 
 
+try:
+    import posix
+
+    _GLOB_PATHS = posix.GLOB_PATHS
+except (ImportError, AttributeError):
+    _GLOB_PATHS = None
+
+
+def search_dirs(paths):
+    """search_dirs(paths) - The directories of the search list paths (a
+    PATH), split at os.pathsep.  Where glob() takes search lists
+    (posix.GLOB_PATHS: Fluffy's glibc), an element with a '*' (/sw/*/bin)
+    is every directory it matches, in the order execvp searches them, and
+    nothing when it matches none; any other element is taken as written."""
+    dirs = []
+    for path in paths.split(os.pathsep):
+        if _GLOB_PATHS is not None and "*" in path:
+            dirs.extend(posix._glob(path, _GLOB_PATHS | posix.GLOB_ONLYDIR))
+        else:
+            dirs.append(path)
+    return dirs
+
+
 def which(command, paths=None):
     """which(command, [paths]) - Look up the given command in the paths string
     (or the PATH environment variable, if unspecified)."""
@@ -138,7 +161,7 @@ def which(command, paths=None):
         pathext = [""]
 
     # Search the paths...
-    for path in paths.split(os.pathsep):
+    for path in search_dirs(paths):
         for ext in pathext:
             p = os.path.join(path, command + ext)
             if os.path.exists(p) and not os.path.isdir(p):
@@ -155,7 +178,7 @@ def checkToolsPath(dir, tools):
 
 
 def whichTools(tools, paths):
-    for path in paths.split(os.pathsep):
+    for path in search_dirs(paths):
         if checkToolsPath(path, tools):
             return path
     return None
