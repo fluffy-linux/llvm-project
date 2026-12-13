@@ -14,6 +14,7 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/Signals.h"
+#include "llvm/Testing/Support/SupportHelpers.h"
 #include "gtest/gtest.h"
 #include <stdlib.h>
 #include <thread>
@@ -25,6 +26,7 @@ extern char **environ;
 #endif
 
 #if defined(LLVM_ON_UNIX)
+#include <glob.h>
 #include <unistd.h>
 void sleep_for(unsigned int seconds) {
   sleep(seconds);
@@ -704,5 +706,47 @@ TEST_F(ProgramEnvTest, TestExecuteEmptyEnvironment) {
   ASSERT_EQ(0, RetCode);
 #endif
 }
+
+#ifdef GLOB_PATHS
+// Where glob() takes search lists (GLOB_PATHS: Fluffy's glibc), a PATH
+// directory with a '*' is every directory it matches, in order, given as
+// Paths or from PATH; a later directory is still searched.
+TEST(ProgramTest, FindProgramByNameWildcardPath) {
+  unittest::TempDir Dir("program-wildcard-test", /*Unique=*/true);
+  for (const char *Exe :
+       {"p1/bin/tool", "p2/bin/tool", "p2/bin/tool2", "b/tool3"}) {
+    SmallString<128> Path = Dir.path(Exe);
+    ASSERT_NO_ERROR(fs::create_directories(path::parent_path(Path)));
+    int FD;
+    ASSERT_NO_ERROR(fs::openFileForWrite(Path, FD));
+    ::close(FD);
+    ASSERT_NO_ERROR(fs::setPermissions(Path, fs::all_read | fs::all_exe));
+  }
+  std::string Wild = std::string(Dir.path("*/bin"));
+  std::string None = std::string(Dir.path("*/none"));
+  std::string B = std::string(Dir.path("b"));
+  std::string PathEnv = Wild + ":" + None + ":" + B;
+  SmallVector<StringRef, 3> Paths = {Wild, None, B};
+
+  EXPECT_EQ(*sys::findProgramByName("tool", Paths), Dir.path("p1/bin/tool"));
+  EXPECT_EQ(*sys::findProgramByName("tool2", Paths), Dir.path("p2/bin/tool2"));
+  EXPECT_EQ(*sys::findProgramByName("tool3", Paths), Dir.path("b/tool3"));
+  EXPECT_FALSE(sys::findProgramByName("missing", Paths));
+
+  const char *Saved = getenv("PATH");
+  std::string SavedPath = Saved ? Saved : "";
+  ASSERT_EQ(setenv("PATH", PathEnv.c_str(), 1), 0);
+  auto Tool = sys::findProgramByName("tool");
+  auto Tool2 = sys::findProgramByName("tool2");
+  auto Missing = sys::findProgramByName("missing");
+  if (Saved)
+    setenv("PATH", SavedPath.c_str(), 1);
+  else
+    unsetenv("PATH");
+  EXPECT_EQ(*Tool, Dir.path("p1/bin/tool"));
+  EXPECT_EQ(*Tool2, Dir.path("p2/bin/tool2"));
+  EXPECT_FALSE(Missing);
+}
+#endif
 
 } // end anonymous namespace

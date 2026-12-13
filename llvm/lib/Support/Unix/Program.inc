@@ -28,6 +28,7 @@
 #include "llvm/Support/StringSaver.h"
 #include "llvm/Support/raw_ostream.h"
 #include <fcntl.h>
+#include <glob.h>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -77,6 +78,29 @@ ErrorOr<std::string> sys::findProgramByName(StringRef Name,
   for (auto Path : Paths) {
     if (Path.empty())
       continue;
+
+#ifdef GLOB_PATHS
+    // Where glob() takes search lists (GLOB_PATHS: Fluffy's glibc), a
+    // directory with a '*' (/sw/*/bin) is every directory it matches, in
+    // the order execvp searches them, and nothing when it matches none.
+    if (Path.contains('*')) {
+      std::string Pattern(Path);
+      glob_t G;
+      std::optional<std::string> Found;
+      if (glob(Pattern.c_str(), GLOB_PATHS | GLOB_ONLYDIR, nullptr, &G) == 0) {
+        for (size_t I = 0; I < G.gl_pathc && !Found; ++I) {
+          SmallString<128> FilePath(G.gl_pathv[I]);
+          sys::path::append(FilePath, Name);
+          if (sys::fs::can_execute(FilePath.c_str()))
+            Found = std::string(FilePath);
+        }
+      }
+      globfree(&G);
+      if (Found)
+        return *Found;
+      continue;
+    }
+#endif
 
     // Check to see if this first directory contains the executable...
     SmallString<128> FilePath(Path);
