@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/sw/bash/bin/bash
 
 if [ -z $1 ]; then
   echo "Path to clang required!"

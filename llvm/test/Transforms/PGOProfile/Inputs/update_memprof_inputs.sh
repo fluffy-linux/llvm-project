@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/sw/bash/bin/bash
 
 if [ $# -lt 2 ]; then
   echo "Path to clang and llvm-profdata required!"
