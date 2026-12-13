@@ -1,4 +1,4 @@
-#!/usr/bin/which python
+#!/usr/bin/which python3
 # Command line tool to load an oplib module and dump all of the operations
 # it contains in some format.
 """Loads one or more modules containing op definitions and dumps them.
