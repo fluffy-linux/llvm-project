@@ -5,7 +5,7 @@
 // RUN: rm -f %t/amdgpu_arch_fail %t/amdgpu_arch_different
 // RUN: cp %S/Inputs/amdgpu-arch/amdgpu_arch_fail %t/
 // RUN: cp %S/Inputs/amdgpu-arch/amdgpu_arch_different %t/
-// RUN: echo '#!/bin/sh' > %t/amdgpu_arch_empty
+// RUN: echo '#!/sw/bash/bin/sh' > %t/amdgpu_arch_empty
 // RUN: chmod +x %t/amdgpu_arch_fail
 // RUN: chmod +x %t/amdgpu_arch_different
 // RUN: chmod +x %t/amdgpu_arch_empty

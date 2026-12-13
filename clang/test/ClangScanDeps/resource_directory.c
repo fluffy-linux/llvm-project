@@ -32,7 +32,7 @@
 // Here we hard-code the expected path into `%t/compiler` and then verify
 // `%clang-scan-deps` arrives at the path by actually running the executable.
 //
-// RUN: echo "#!/bin/sh"                      > %t/compiler
+// RUN: echo "#!/sw/bash/bin/sh"                      > %t/compiler
 // RUN: echo "echo '/custom/compiler/resources'" >> %t/compiler
 // RUN: chmod +x %t/compiler
 // RUN: sed -e "s|CLANG|%/t/compiler|g" -e "s|DIR|%/t|g" \

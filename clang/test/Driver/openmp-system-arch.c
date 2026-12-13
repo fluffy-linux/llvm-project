@@ -8,11 +8,11 @@
 // RUN: cp %S/Inputs/nvptx-arch/nvptx_arch_fail %t/
 // RUN: cp %S/Inputs/nvptx-arch/nvptx_arch_sm_70 %t/
 // RUN: cp %S/Inputs/offload-arch/offload_arch_sm_70_gfx906 %t/
-// RUN: echo '#!/bin/sh' > %t/amdgpu_arch_empty
+// RUN: echo '#!/sw/bash/bin/sh' > %t/amdgpu_arch_empty
 // RUN: chmod +x %t/amdgpu_arch_fail
 // RUN: chmod +x %t/amdgpu_arch_gfx906
 // RUN: chmod +x %t/amdgpu_arch_empty
-// RUN: echo '#!/bin/sh' > %t/nvptx_arch_empty
+// RUN: echo '#!/sw/bash/bin/sh' > %t/nvptx_arch_empty
 // RUN: chmod +x %t/nvptx_arch_fail
 // RUN: chmod +x %t/nvptx_arch_sm_70
 // RUN: chmod +x %t/nvptx_arch_empty
