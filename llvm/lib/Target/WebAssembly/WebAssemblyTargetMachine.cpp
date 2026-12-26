@@ -476,7 +476,9 @@ void WebAssemblyPassConfig::addIRPasses() {
   addPass(createWebAssemblyAddMissingPrototypes());
 
   // Lower .llvm.global_dtors into .llvm.global_ctors with __cxa_atexit calls.
-  addPass(createLowerGlobalDtorsLegacyPass());
+  // On a GNU system they are in .fini_array, as with ELF.
+  if (!TM->getTargetTriple().isGNUEnvironment())
+    addPass(createLowerGlobalDtorsLegacyPass());
 
   // Fix function bitcasts, as WebAssembly requires caller and callee signatures
   // to match.

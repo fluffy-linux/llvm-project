@@ -2343,7 +2343,13 @@ MCSection *TargetLoweringObjectFileWasm::getStaticCtorSection(
 
 MCSection *TargetLoweringObjectFileWasm::getStaticDtorSection(
     unsigned Priority, const MCSymbol *KeySym) const {
-  report_fatal_error("@llvm.global_dtors should have been lowered already");
+  // Only a GNU system has something that calls them.
+  if (!getContext().getTargetTriple().isGNUEnvironment())
+    report_fatal_error("@llvm.global_dtors should have been lowered already");
+  std::string Name = ".fini_array";
+  if (Priority != UINT16_MAX)
+    Name += "." + utostr(Priority);
+  return getContext().getWasmSection(Name, SectionKind::getData());
 }
 
 //===----------------------------------------------------------------------===//

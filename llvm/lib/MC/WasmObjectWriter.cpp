@@ -1854,7 +1854,9 @@ uint64_t WasmObjectWriter::writeOneObject(MCAssembler &Asm,
   // Translate .init_array section contents into start functions.
   for (const MCSection &S : Asm) {
     const auto &WS = static_cast<const MCSectionWasm &>(S);
-    if (WS.getName().starts_with(".fini_array"))
+    // On a GNU system it is data like any other: the dynamic linker finds it.
+    if (WS.getName().starts_with(".fini_array") &&
+        !Asm.getContext().getTargetTriple().isGNUEnvironment())
       report_fatal_error(".fini_array sections are unsupported");
     if (!WS.getName().starts_with(".init_array"))
       continue;
