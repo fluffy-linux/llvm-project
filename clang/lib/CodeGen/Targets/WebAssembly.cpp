@@ -160,9 +160,13 @@ RValue WebAssemblyABIInfo::EmitVAArg(CodeGenFunction &CGF, Address VAListAddr,
   bool IsIndirect = isAggregateTypeForABI(Ty) &&
                     !isEmptyRecord(getContext(), Ty, true) &&
                     !isSingleElementStruct(Ty, getContext());
+  // On a GNU system every argument takes a pointer's size or more, as on its
+  // other machines (WebAssemblyTargetLowering::LowerCall puts them there).
+  CharUnits SlotSize = getTarget().getTriple().isGNUEnvironment()
+                           ? CGF.getPointerSize()
+                           : CharUnits::fromQuantity(4);
   return emitVoidPtrVAArg(CGF, VAListAddr, Ty, IsIndirect,
-                          getContext().getTypeInfoInChars(Ty),
-                          CharUnits::fromQuantity(4),
+                          getContext().getTypeInfoInChars(Ty), SlotSize,
                           /*AllowHigherAlign=*/true, Slot);
 }
 

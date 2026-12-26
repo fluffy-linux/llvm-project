@@ -1412,6 +1412,12 @@ WebAssemblyTargetLowering::LowerCall(CallLoweringInfo &CLI,
     for (unsigned I = NumFixedArgs; I < Outs.size(); ++I) {
       const ISD::OutputArg &Out = Outs[I];
       SDValue &Arg = OutVals[I];
+      // On a GNU system every argument takes a pointer's size or more, as on its
+      // other machines.  So a program that passes 0 where the callee reads a
+      // pointer, or a long where it reads an int, works here as well.
+      if (Subtarget->getTargetTriple().isGNUEnvironment() &&
+          PtrVT == MVT::i64 && Arg.getValueType() == MVT::i32)
+        Arg = DAG.getNode(ISD::ZERO_EXTEND, DL, MVT::i64, Arg);
       EVT VT = Arg.getValueType();
       assert(VT != MVT::iPTR && "Legalized args should be concrete");
       Type *Ty = VT.getTypeForEVT(*DAG.getContext());
@@ -1971,6 +1977,10 @@ SDValue WebAssemblyTargetLowering::LowerRETURNADDR(SDValue Op,
                                                    SelectionDAG &DAG) const {
   SDLoc DL(Op);
 
+  // Nobody knows it: the engine keeps return addresses to itself.  0 says so.
+  if (Subtarget->getTargetTriple().isGNUEnvironment())
+    return DAG.getConstant(0, DL, Op.getValueType());
+
   if (!Subtarget->getTargetTriple().isOSEmscripten()) {
     fail(DL, DAG,
          "Non-Emscripten WebAssembly hasn't implemented "
@@ -2013,12 +2023,17 @@ WebAssemblyTargetLowering::LowerGlobalTLSAddress(SDValue Op,
 
   const GlobalValue *GV = GA->getGlobal();
 
-  // Currently only Emscripten supports dynamic linking with threads. Therefore,
-  // on other targets, if we have thread-local storage, only the local-exec
-  // model is possible.
-  auto model = Subtarget->getTargetTriple().isOSEmscripten()
+  // Currently only Emscripten and GNU systems support dynamic linking with
+  // threads. Therefore, on other targets, if we have thread-local storage, only
+  // the local-exec model is possible.
+  const Triple &TT = Subtarget->getTargetTriple();
+  auto model = TT.isOSEmscripten() || TT.isGNUEnvironment()
                    ? GV->getThreadLocalMode()
                    : GlobalValue::LocalExecTLSModel;
+  // No file's thread-local data has a place that is known when a program
+  // starts: a source that asks for that model gets the general one.
+  if (TT.isGNUEnvironment() && model == GlobalValue::InitialExecTLSModel)
+    model = GlobalValue::GeneralDynamicTLSModel;
 
   // Unsupported TLS modes
   assert(model != GlobalValue::NotThreadLocal);
