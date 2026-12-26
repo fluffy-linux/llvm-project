@@ -380,6 +380,16 @@ static bool isSafeToMove(const MachineOperand *Def, const MachineOperand *Use,
   if (NextI == Insert)
     return true;
 
+  // A call that throws leaves its block in the middle.  So a value that the
+  // block's exception handler reads has to be there before the call: what is
+  // used in another block can't move behind it.
+  if (MBB->hasEHPadSuccessor() &&
+      any_of(MRI.use_nodbg_instructions(Def->getReg()),
+             [&](const MachineInstr &U) { return U.getParent() != MBB; }) &&
+      std::any_of(NextI, MachineBasicBlock::const_iterator(Insert),
+                  [](const MachineInstr &I) { return WebAssembly::mayThrow(I); }))
+    return false;
+
   // When not optimizing, we only handle the trivial case above
   // to guarantee no impact to debugging and to avoid spending
   // compile time.
