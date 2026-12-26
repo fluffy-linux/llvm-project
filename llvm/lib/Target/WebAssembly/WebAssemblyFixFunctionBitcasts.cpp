@@ -84,6 +84,23 @@ static void findUses(Value *V, Function &F,
   }
 }
 
+// On a GNU system a C program may pass an int where the callee reads a long or
+// a pointer, or the other way round, if there is no prototype, or a wrong one:
+// there it works, as on the system's other machines, where both are registers.
+static bool convertsIntegers(const Module &M, Type *From, Type *To) {
+  return M.getTargetTriple().isGNUEnvironment() && From->isIntOrPtrTy() &&
+         To->isIntOrPtrTy();
+}
+static Value *convertInteger(IRBuilder<> &Builder, Value *V, Type *To,
+                             const DataLayout &DL) {
+  if (V->getType()->isPointerTy())
+    V = Builder.CreatePtrToInt(V, DL.getIntPtrType(V->getType()));
+  if (!To->isPointerTy())
+    return Builder.CreateZExtOrTrunc(V, To);
+  return Builder.CreateIntToPtr(
+      Builder.CreateZExtOrTrunc(V, DL.getIntPtrType(To)), To);
+}
+
 // Create a wrapper function with type Ty that calls F (which may have a
 // different type). Attempt to support common bitcasted function idioms:
 //  - Call with more arguments than needed: arguments are dropped
@@ -143,6 +160,9 @@ static Function *createWrapper(Function *F, FunctionType *Ty) {
     } else {
       if (CastInst::isBitOrNoopPointerCastable(ArgType, ParamType, DL)) {
         Args.push_back(Builder.CreateBitOrPointerCast(AI, ParamType, "cast"));
+      } else if (convertsIntegers(*M, ArgType, ParamType)) {
+        Args.push_back(convertInteger(Builder, &*AI, ParamType, DL));
+        WrapperNeeded = true;
       } else if (ArgType->isStructTy() || ParamType->isStructTy()) {
         LLVM_DEBUG(dbgs() << "createWrapper: struct param type in bitcast: "
                           << F->getName() << "\n");
@@ -178,6 +198,8 @@ static Function *createWrapper(Function *F, FunctionType *Ty) {
     } else if (CastInst::isBitOrNoopPointerCastable(ExpectedRtnType, RtnType,
                                                     DL)) {
       Builder.CreateRet(Builder.CreateBitOrPointerCast(Call, RtnType, "cast"));
+    } else if (convertsIntegers(*M, ExpectedRtnType, RtnType)) {
+      Builder.CreateRet(convertInteger(Builder, Call, RtnType, DL));
     } else if (RtnType->isStructTy() || ExpectedRtnType->isStructTy()) {
       LLVM_DEBUG(dbgs() << "createWrapper: struct return type in bitcast: "
                         << F->getName() << "\n");
