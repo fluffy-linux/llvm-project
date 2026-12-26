@@ -2030,10 +2030,19 @@ WebAssemblyTargetLowering::LowerGlobalTLSAddress(SDValue Op,
   auto model = TT.isOSEmscripten() || TT.isGNUEnvironment()
                    ? GV->getThreadLocalMode()
                    : GlobalValue::LocalExecTLSModel;
-  // No file's thread-local data has a place that is known when a program
-  // starts: a source that asks for that model gets the general one.
-  if (TT.isGNUEnvironment() && model == GlobalValue::InitialExecTLSModel)
-    model = GlobalValue::GeneralDynamicTLSModel;
+  // On GNU systems a file whose thread-local data are there when the program
+  // starts has them at a fixed distance from the thread pointer.  The linker or
+  // the dynamic linker knows it, and __tls_static_base is that address.  Another
+  // file's variable goes the general way in that model, too.
+  const char *Base = "__tls_base";
+  if (TT.isGNUEnvironment() && (model == GlobalValue::InitialExecTLSModel ||
+                                model == GlobalValue::LocalExecTLSModel)) {
+    bool IsOwn = getTargetMachine().shouldAssumeDSOLocal(GV);
+    if (IsOwn)
+      Base = "__tls_static_base";
+    model = IsOwn ? GlobalValue::LocalExecTLSModel
+                  : GlobalValue::GeneralDynamicTLSModel;
+  }
 
   // Unsupported TLS modes
   assert(model != GlobalValue::NotThreadLocal);
@@ -2043,12 +2052,12 @@ WebAssemblyTargetLowering::LowerGlobalTLSAddress(SDValue Op,
       model == GlobalValue::LocalDynamicTLSModel ||
       (model == GlobalValue::GeneralDynamicTLSModel &&
        getTargetMachine().shouldAssumeDSOLocal(GV))) {
-    // For DSO-local TLS variables we use offset from __tls_base
+    // For DSO-local TLS variables we use offset from Base
 
     MVT PtrVT = getPointerTy(DAG.getDataLayout());
     auto GlobalGet = PtrVT == MVT::i64 ? WebAssembly::GLOBAL_GET_I64
                                        : WebAssembly::GLOBAL_GET_I32;
-    const char *BaseName = MF.createExternalSymbolName("__tls_base");
+    const char *BaseName = MF.createExternalSymbolName(Base);
 
     SDValue BaseAddr(
         DAG.getMachineNode(GlobalGet, DL, PtrVT,
