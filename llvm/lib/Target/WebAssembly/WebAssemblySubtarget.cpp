@@ -37,8 +37,8 @@ WebAssemblySubtarget::initializeSubtargetDependencies(StringRef CPU,
 
   FeatureBitset Bits = getFeatureBits();
 
-  // bulk-memory implies bulk-memory-opt
-  if (HasBulkMemory) {
+  // bulk-memory implies bulk-memory-opt, unless that is named itself
+  if (HasBulkMemory && !FS.contains("bulk-memory-opt")) {
     HasBulkMemoryOpt = true;
     Bits.set(WebAssembly::FeatureBulkMemoryOpt);
   }

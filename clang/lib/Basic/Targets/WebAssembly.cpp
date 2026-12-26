@@ -373,8 +373,9 @@ bool WebAssemblyTargetInfo::handleTargetFeatures(
     HasReferenceTypes = true;
   }
 
-  // bulk-memory-opt is a subset of bulk-memory.
-  if (HasBulkMemory) {
+  // bulk-memory-opt is a subset of bulk-memory.  But whoever turns it off keeps
+  // the rest: the C library's memcpy may be faster for few bytes.
+  if (HasBulkMemory && !llvm::is_contained(Features, "-bulk-memory-opt")) {
     HasBulkMemoryOpt = true;
   }
 

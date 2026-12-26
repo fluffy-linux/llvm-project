@@ -5,7 +5,7 @@
 // CHECK: "-cc1" "-triple" "wasm64-unknown-linux-gnu"
 // CHECK-SAME: "-mrelocation-model" "pic" "-pic-level" "2" "-pic-is-pie"
 // CHECK-SAME: "-fmath-errno"
-// CHECK-SAME: "-target-feature" "+atomics" "-target-feature" "+exception-handling" "-target-feature" "+simd128" "-mllvm" "-wasm-enable-eh" "-mllvm" "-wasm-enable-sjlj" "-mllvm" "-wasm-use-legacy-eh=false"
+// CHECK-SAME: "-target-feature" "+atomics" "-target-feature" "+exception-handling" "-target-feature" "+simd128" "-target-feature" "-bulk-memory-opt" "-mllvm" "-wasm-enable-eh" "-mllvm" "-wasm-enable-sjlj" "-mllvm" "-wasm-use-legacy-eh=false"
 // CHECK-NOT: "-fvisibility=hidden"
 // CHECK-SAME: "-exception-model=wasm"
 // CHECK: "{{.*}}ld{{(.exe)?}}"

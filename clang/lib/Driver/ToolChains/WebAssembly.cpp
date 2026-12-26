@@ -696,8 +696,11 @@ void WebAssemblyLinux::addClangTargetOptions(const ArgList &DriverArgs,
                                              Action::OffloadKind Kind) const {
   Linux::addClangTargetOptions(DriverArgs, CC1Args, Kind);
   // Threads, exceptions, longjmp and vectors need no option, and all objects fit
-  // together.  Features that are named on the command line come later, and win.
-  for (const char *Feature : {"+atomics", "+exception-handling", "+simd128"}) {
+  // together.  A copy is a call of the C library's memcpy, which knows when the
+  // engine's instruction is worth it: that costs several times as much for few
+  // bytes.  Features that are named on the command line come later, and win.
+  for (const char *Feature : {"+atomics", "+exception-handling", "+simd128",
+                              "-bulk-memory-opt"}) {
     CC1Args.push_back("-target-feature");
     CC1Args.push_back(Feature);
   }

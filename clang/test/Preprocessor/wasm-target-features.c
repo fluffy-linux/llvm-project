@@ -24,6 +24,13 @@
 // RUN:   | FileCheck %s -check-prefix=BULK-MEMORY
 //
 // BULK-MEMORY: #define __wasm_bulk_memory__ 1{{$}}
+//
+// RUN: %clang -E -dM %s -o - 2>&1 \
+// RUN:     -target wasm64-unknown-unknown -mbulk-memory -mno-bulk-memory-opt \
+// RUN:   | FileCheck %s -check-prefix=NO-BULK-MEMORY-OPT
+//
+// NO-BULK-MEMORY-OPT: #define __wasm_bulk_memory__ 1{{$}}
+// NO-BULK-MEMORY-OPT-NOT: #define __wasm_bulk_memory_opt__ 1{{$}}
 
 // RUN: %clang -E -dM %s -o - 2>&1 \
 // RUN:     -target wasm32-unknown-unknown -mexception-handling \
