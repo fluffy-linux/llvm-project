@@ -203,6 +203,29 @@ static void sortBlocks(MachineFunction &MF, const MachineLoopInfo &MLI,
     NumPredsLeft[MBB.getNumber()] = N;
   }
 
+  // What an EH pad does not catch goes on to its unwind destination.  Often both
+  // have the same predecessors, the calls that throw, and no edge says that the
+  // destination has to come after the EH pad's exception.  If it came first,
+  // CFGStackify would have to jump into an inner scope.  So it counts as one of
+  // the EH pad's successors here.
+  const auto *EHInfo = MF.getWasmEHFuncInfo();
+  DenseMap<const MachineBasicBlock *, MachineBasicBlock *> UnwindDests;
+  if (EHInfo) {
+    SmallPtrSet<const MachineBasicBlock *, 32> Blocks;
+    for (const MachineBasicBlock &MBB : MF)
+      Blocks.insert(&MBB);
+    for (MachineBasicBlock &MBB : MF) {
+      if (!MBB.isEHPad() || !EHInfo->hasUnwindDest(&MBB))
+        continue;
+      // (It may have been removed: nobody else unwinds there.)
+      MachineBasicBlock *Dest = EHInfo->getUnwindDest(&MBB);
+      if (Dest != &MBB && Blocks.count(Dest) && !MBB.isSuccessor(Dest)) {
+        UnwindDests[&MBB] = Dest;
+        ++NumPredsLeft[Dest->getNumber()];
+      }
+    }
+  }
+
   // Topological sort the CFG, with additional constraints:
   //  - Between a region header and the last block in the region, there can be
   //    no blocks not dominated by its header.
@@ -218,7 +241,6 @@ static void sortBlocks(MachineFunction &MF, const MachineLoopInfo &MLI,
                 CompareBlockNumbersBackwards>
       Ready;
 
-  const auto *EHInfo = MF.getWasmEHFuncInfo();
   SortRegionInfo SRI(MLI, WEI);
   SmallVector<Entry, 4> Entries;
   for (MachineBasicBlock *MBB = &MF.front();;) {
@@ -240,7 +262,10 @@ static void sortBlocks(MachineFunction &MF, const MachineLoopInfo &MLI,
         Entries.pop_back();
     }
     // The main topological sort logic.
-    for (MachineBasicBlock *Succ : MBB->successors()) {
+    SmallVector<MachineBasicBlock *, 4> Succs(MBB->successors());
+    if (MachineBasicBlock *Dest = UnwindDests.lookup(MBB))
+      Succs.push_back(Dest);
+    for (MachineBasicBlock *Succ : Succs) {
       // Ignore backedges.
       if (MachineLoop *SuccL = MLI.getLoopFor(Succ))
         if (SuccL->getHeader() == Succ && SuccL->contains(MBB))
