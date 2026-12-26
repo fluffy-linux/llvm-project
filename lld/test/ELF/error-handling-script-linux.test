@@ -52,5 +52,5 @@ a_: ret
 movl a(%rip), %eax
 
 #--- a.sh
-#!/bin/sh
+#!/sw/bash/bin/sh
 echo "script: info: called with $*"
