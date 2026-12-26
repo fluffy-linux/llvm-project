@@ -794,6 +794,18 @@ __cxa_uncaught_exceptions() throw()
     return globals->uncaughtExceptions;
 }
 
+#ifdef __WASM_EXCEPTIONS__
+// Elsewhere the unwinder looks for a handler before it unwinds anything, and
+// __cxa_throw calls std::terminate if there is none.  WebAssembly's engine just
+// unwinds.  So a C++ program's start file has main called from here: noexcept
+// means "or terminate".  (The destructors on the way have run then, which the
+// standard allows.)
+_LIBCXXABI_FUNC_VIS int
+__cxa_call_main(int (*main)(int, char**, char**), int argc, char** argv, char** envp) noexcept {
+    return main(argc, argv, envp);
+}
+#endif
+
 } // extern "C"
 
 }  // abi

@@ -1092,9 +1092,15 @@ if (COMPILER_RT_BUILD_CRT)
 
   option(COMPILER_RT_CRT_USE_EH_FRAME_REGISTRY "Use eh_frame in crtbegin.o/crtend.o" ON)
 
-  include(CheckSectionExists)
-  check_section_exists(".init_array" COMPILER_RT_HAS_INITFINI_ARRAY
-    SOURCE "volatile int x;\n__attribute__((constructor)) void f(void) {x = 0;}\nint main(void) { return 0; }\n")
+  if ("${COMPILER_RT_DEFAULT_TARGET_TRIPLE}" MATCHES "^wasm(32|64)-.*-gnu")
+    # There these arrays are segments of the one data section, and objdump
+    # doesn't list segments.
+    set(COMPILER_RT_HAS_INITFINI_ARRAY TRUE)
+  else()
+    include(CheckSectionExists)
+    check_section_exists(".init_array" COMPILER_RT_HAS_INITFINI_ARRAY
+      SOURCE "volatile int x;\n__attribute__((constructor)) void f(void) {x = 0;}\nint main(void) { return 0; }\n")
+  endif()
 
   append_list_if(COMPILER_RT_HAS_STD_C11_FLAG -std=c11 CRT_CFLAGS)
   append_list_if(COMPILER_RT_HAS_INITFINI_ARRAY -DCRT_HAS_INITFINI_ARRAY CRT_CFLAGS)
