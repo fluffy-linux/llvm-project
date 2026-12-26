@@ -889,9 +889,17 @@ static void demoteLazySymbols() {
       if (s->signature) {
         LLVM_DEBUG(llvm::dbgs()
                    << "demoting lazy func: " << s->getName() << "\n");
-        replaceSymbol<UndefinedFunction>(s, s->getName(), std::nullopt,
-                                         std::nullopt, WASM_SYMBOL_BINDING_WEAK,
-                                         s->getFile(), s->signature);
+        replaceSymbol<UndefinedFunction>(
+            s, s->getName(), std::nullopt, std::nullopt,
+            WASM_SYMBOL_BINDING_WEAK | WASM_SYMBOL_UNDEFINED, s->getFile(),
+            s->signature);
+      } else if (s->isWeak() && s->isUsedInRegularObj) {
+        // Only a reference to a function brings a signature.
+        LLVM_DEBUG(llvm::dbgs()
+                   << "demoting lazy data: " << s->getName() << "\n");
+        replaceSymbol<UndefinedData>(
+            s, s->getName(), WASM_SYMBOL_BINDING_WEAK | WASM_SYMBOL_UNDEFINED,
+            s->getFile());
       }
     }
   }
