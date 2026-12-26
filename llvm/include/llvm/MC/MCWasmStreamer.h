@@ -34,6 +34,7 @@ public:
   /// state management
   void reset() override {
     SeenIdent = false;
+    Symvers.clear();
     MCObjectStreamer::reset();
   }
 
@@ -55,10 +56,16 @@ public:
 
   void emitIdent(StringRef IdentString) override;
 
+  void emitELFSymverDirective(const MCSymbol *OriginalSym, StringRef Name,
+                              bool KeepOriginalSym) override;
+
   void finishImpl() override;
 
 private:
   bool SeenIdent;
+
+  /// The names from .symver directives, and what each stands for.
+  SmallVector<std::pair<std::string, const MCSymbol *>, 0> Symvers;
 };
 
 } // end namespace llvm

@@ -14,6 +14,7 @@
 #include "llvm/MC/MCAsmBackend.h"
 #include "llvm/MC/MCAssembler.h"
 #include "llvm/MC/MCCodeEmitter.h"
+#include "llvm/MC/MCContext.h"
 #include "llvm/MC/MCExpr.h"
 #include "llvm/MC/MCFixup.h"
 #include "llvm/MC/MCObjectStreamer.h"
@@ -146,8 +147,42 @@ void MCWasmStreamer::emitIdent(StringRef IdentString) {
   // sections in the object format
 }
 
+void MCWasmStreamer::emitELFSymverDirective(const MCSymbol *OriginalSym,
+                                            StringRef Name,
+                                            bool KeepOriginalSym) {
+  // foo@@@V is foo@@V if foo is defined.  That it takes foo's place then is a
+  // matter for the linker.
+  size_t Pos = Name.find("@@@");
+  Symvers.emplace_back(Pos == StringRef::npos
+                           ? Name.str()
+                           : (Name.take_front(Pos) + Name.substr(Pos + 1)).str(),
+                       OriginalSym);
+}
+
 void MCWasmStreamer::finishImpl() {
   emitFrames();
+
+  // A symbol with a version is an alias whose name says so.  Linkers for ELF
+  // read it out of the name.  Only now all types and bindings are known.
+  for (const auto &[Name, OriginalSym] : Symvers) {
+    const auto &Original = static_cast<const MCSymbolWasm &>(*OriginalSym);
+    if (Original.isUndefined()) {
+      getContext().reportError(SMLoc(), "versioned symbol " + Name +
+                                            " must be defined");
+      continue;
+    }
+    auto *Alias =
+        static_cast<MCSymbolWasm *>(getContext().getOrCreateSymbol(Name));
+    if (Original.getType())
+      Alias->setType(*Original.getType());
+    if (Original.isFunction())
+      Alias->setSignature(
+          const_cast<wasm::WasmSignature *>(Original.getSignature()));
+    Alias->setExternal(Original.isExternal());
+    Alias->setWeak(Original.isWeak());
+    Alias->setHidden(Original.isHidden());
+    emitAssignment(Alias, MCSymbolRefExpr::create(&Original, getContext()));
+  }
 
   this->MCObjectStreamer::finishImpl();
 }

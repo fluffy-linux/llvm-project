@@ -58,6 +58,7 @@ public:
     addDirectiveHandler<&WasmAsmParser::parseSectionDirective>(".section");
     addDirectiveHandler<&WasmAsmParser::parseDirectiveSize>(".size");
     addDirectiveHandler<&WasmAsmParser::parseDirectiveType>(".type");
+    addDirectiveHandler<&WasmAsmParser::parseDirectiveSymver>(".symver");
     addDirectiveHandler<&WasmAsmParser::ParseDirectiveIdent>(".ident");
     addDirectiveHandler<
       &WasmAsmParser::ParseDirectiveSymbolAttribute>(".weak");
@@ -230,6 +231,30 @@ public:
     } else {
       getStreamer().emitELFSize(Sym, Expr);
     }
+    return false;
+  }
+
+  /// parseDirectiveSymver, as ELFAsmParser's
+  ///  ::= .symver foo, bar2@zed
+  bool parseDirectiveSymver(StringRef, SMLoc) {
+    MCSymbol *OriginalSym;
+    StringRef Name;
+    if (getParser().parseSymbol(OriginalSym))
+      return TokError("expected identifier");
+    if (getLexer().isNot(AsmToken::Comma))
+      return TokError("expected a comma");
+    // In the second parameter an identifier may contain an @.
+    const bool AllowAtInIdentifier = getLexer().getAllowAtInIdentifier();
+    getLexer().setAllowAtInIdentifier(true);
+    Lex();
+    getLexer().setAllowAtInIdentifier(AllowAtInIdentifier);
+    if (getParser().parseIdentifier(Name))
+      return TokError("expected identifier");
+    if (!Name.contains('@'))
+      return TokError("expected a '@' in the name");
+    (void)parseOptionalToken(AsmToken::EndOfStatement);
+    getStreamer().emitELFSymverDirective(OriginalSym, Name,
+                                         !Name.contains("@@@"));
     return false;
   }
 
