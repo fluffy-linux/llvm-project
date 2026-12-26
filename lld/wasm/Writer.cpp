@@ -1672,7 +1672,8 @@ void Writer::calculateInitFunctions() {
       // comdat exclusions can cause init functions be discarded.
       if (sym->isDiscarded() || !sym->isLive())
         continue;
-      if (sym->signature->Params.size() != 0)
+      // With -r the link that comes later may be for a system that passes them.
+      if (sym->signature->Params.size() != 0 && !ctx.arg.relocatable)
         error("constructor functions cannot take arguments: " + toString(*sym));
       LLVM_DEBUG(dbgs() << "initFunctions: " << toString(*sym) << "\n");
       initFunctions.emplace_back(WasmInitEntry{sym, f.Priority});

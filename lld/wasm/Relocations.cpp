@@ -117,6 +117,9 @@ void scanRelocations(InputChunk *chunk) {
       break;
     case R_WASM_MEMORY_ADDR_TLS_SLEB:
     case R_WASM_MEMORY_ADDR_TLS_SLEB64:
+      // With -r the link that comes later says what is missing.
+      if (!sym->isDefined() && ctx.arg.relocatable)
+        break;
       if (!sym->isDefined()) {
         error(toString(file) + ": relocation " + relocTypeToString(reloc.Type) +
               " cannot be used against an undefined symbol `" + toString(*sym) +

@@ -101,6 +101,7 @@ public:
                                   InputTable *global);
 
   void handleSymbolVariants();
+  void keepSymbolVariants();
   void handleWeakUndefines();
   DefinedFunction *createUndefinedStub(const WasmSignature &sig);
 

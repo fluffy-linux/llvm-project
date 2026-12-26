@@ -1033,9 +1033,42 @@ DefinedFunction *SymbolTable::createUndefinedStub(const WasmSignature &sig) {
   return sym;
 }
 
+// With -r nothing is decided yet: a function that is called by another type than
+// its own keeps that call, as an undefined function of the caller's type with a
+// name that says so, "signature_mismatch:N:NAME".  The link that comes later can
+// convert the arguments, or complain.
+void SymbolTable::keepSymbolVariants() {
+  DenseMap<Symbol *, Symbol *> renamed;
+  for (auto pair : symVariants) {
+    std::vector<Symbol *> &variants = pair.second;
+    auto own = llvm::find_if(
+        variants, [](Symbol *s) { return isa<DefinedFunction>(s); });
+    if (own == variants.end())
+      own = variants.begin();
+    for (auto it = variants.begin(); it != variants.end(); ++it) {
+      if (it == own)
+        continue;
+      auto *f = cast<FunctionSymbol>(*it);
+      StringRef name = saver().save("signature_mismatch:" +
+                                    Twine(it - variants.begin()) + ":" +
+                                    pair.first.val());
+      renamed[f] = addUndefinedFunction(name, name, StringRef("env"),
+                                        WASM_SYMBOL_UNDEFINED, f->getFile(),
+                                        f->signature, true);
+      renamed[f]->isUsedInRegularObj = true;
+    }
+  }
+  for (ObjFile *file : ctx.objectFiles)
+    for (Symbol *&sym : file->getMutableSymbols())
+      if (Symbol *s = renamed.lookup(sym))
+        sym = s;
+}
+
 // Remove any variant symbols that were created due to function signature
 // mismatches.
 void SymbolTable::handleSymbolVariants() {
+  if (ctx.arg.relocatable)
+    return keepSymbolVariants();
   for (auto pair : symVariants) {
     // Push the initial symbol onto the list of variants.
     StringRef symName = pair.first.val();

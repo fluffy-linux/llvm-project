@@ -5,7 +5,8 @@
 # RUN: wasm-ld --export=call_ret32 --export=ret32 -o %t.wasm %t.main.o %t.ret32.o %t.call.o 2>&1 | FileCheck %s -check-prefix=WARN
 # RUN: obj2yaml %t.wasm | FileCheck %s -check-prefix=YAML
 
-# RUN: wasm-ld -r -o %t.reloc.o %t.main.o %t.ret32.o %t.call.o 2>&1 | FileCheck %s -check-prefix=WARN
+# With -r nothing is lost: the call keeps its type, and the next link decides.
+# RUN: wasm-ld -r --fatal-warnings -o %t.reloc.o %t.main.o %t.ret32.o %t.call.o
 # RUN: obj2yaml %t.reloc.o | FileCheck %s -check-prefix=RELOC
 
 # RUN: rm -f %t.a
@@ -119,6 +120,6 @@ ret32_address_main:
 # RELOC-NEXT:         Size:            4
 # RELOC-NEXT:       - Index:           6
 # RELOC-NEXT:         Kind:            FUNCTION
-# RELOC-NEXT:         Name:            'signature_mismatch:ret32'
-# RELOC-NEXT:         Flags:           [ BINDING_LOCAL ]
+# RELOC-NEXT:         Name:            'signature_mismatch:0:ret32'
+# RELOC-NEXT:         Flags:           [ UNDEFINED ]
 # RELOC-NEXT:         Function:        0

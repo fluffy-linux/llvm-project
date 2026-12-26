@@ -41,14 +41,14 @@ _start:
 # CHECK-NEXT:        Function:        3
 # CHECK-NEXT:      - Index:           3
 # CHECK-NEXT:        Kind:            FUNCTION
-# CHECK-NEXT:        Name:            'signature_mismatch:foo'
-# CHECK-NEXT:        Flags:           [ BINDING_LOCAL ]
+# CHECK-NEXT:        Name:            'signature_mismatch:0:foo'
+# CHECK-NEXT:        Flags:           [ UNDEFINED ]
 # CHECK-NEXT:        Function:        0
 # CHECK-NEXT:  - Type:            CUSTOM
 # CHECK-NEXT:    Name:            name
 # CHECK-NEXT:    FunctionNames:
 # CHECK-NEXT:      - Index:           0
-# CHECK-NEXT:        Name:            'signature_mismatch:foo'
+# CHECK-NEXT:        Name:            'signature_mismatch:0:foo'
 # CHECK-NEXT:      - Index:           1
 # CHECK-NEXT:        Name:            _start
 # CHECK-NEXT:      - Index:           2
