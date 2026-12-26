@@ -10,6 +10,7 @@
 #define LLVM_CLANG_LIB_DRIVER_TOOLCHAINS_WEBASSEMBLY_H
 
 #include "Gnu.h"
+#include "Linux.h"
 #include "clang/Driver/Tool.h"
 #include "clang/Driver/ToolChain.h"
 
@@ -83,6 +84,40 @@ private:
                              llvm::opt::ArgStringList &CC1Args) const;
   void addLibStdCXXIncludePaths(const llvm::opt::ArgList &DriverArgs,
                                 llvm::opt::ArgStringList &CC1Args) const;
+};
+
+/// WebAssembly as one more machine of Linux (wasm64-linux-gnu): programs and
+/// shared libraries with a dynamic linker, threads, exceptions and longjmp,
+/// linked by a linker that is called as GNU's is.
+class LLVM_LIBRARY_VISIBILITY WebAssemblyLinux final : public Linux {
+public:
+  WebAssemblyLinux(const Driver &D, const llvm::Triple &Triple,
+                   const llvm::opt::ArgList &Args);
+
+  RuntimeLibType GetDefaultRuntimeLibType() const override {
+    return ToolChain::RLT_CompilerRT;
+  }
+  CXXStdlibType GetDefaultCXXStdlibType() const override {
+    return ToolChain::CST_Libcxx;
+  }
+  llvm::ExceptionHandling
+  GetExceptionModel(const llvm::opt::ArgList &Args) const override {
+    return llvm::ExceptionHandling::Wasm;
+  }
+  std::string getDynamicLinker(const llvm::opt::ArgList &Args) const override;
+  void
+  addClangTargetOptions(const llvm::opt::ArgList &DriverArgs,
+                        llvm::opt::ArgStringList &CC1Args,
+                        Action::OffloadKind DeviceOffloadKind) const override;
+  void
+  AddClangSystemIncludeArgs(const llvm::opt::ArgList &DriverArgs,
+                            llvm::opt::ArgStringList &CC1Args) const override;
+  void
+  addLibCxxIncludePaths(const llvm::opt::ArgList &DriverArgs,
+                        llvm::opt::ArgStringList &CC1Args) const override;
+  SanitizerMask getSupportedSanitizers() const override {
+    return ToolChain::getSupportedSanitizers() & ~SanitizerKind::Function;
+  }
 };
 
 } // end namespace toolchains

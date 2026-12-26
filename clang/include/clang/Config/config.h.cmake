@@ -41,6 +41,12 @@
 /* Directories clang will search for headers */
 #define C_INCLUDE_DIRS "${C_INCLUDE_DIRS}"
 
+/* For wasm64-linux-gnu: directories clang will search for headers and for
+   libraries, and the dynamic linker that it names in programs */
+#define WASM_LINUX_INCLUDE_DIRS "${WASM_LINUX_INCLUDE_DIRS}"
+#define WASM_LINUX_LIBRARY_DIRS "${WASM_LINUX_LIBRARY_DIRS}"
+#define WASM_LINUX_DYNAMIC_LINKER "${WASM_LINUX_DYNAMIC_LINKER}"
+
 /* Directories clang will search for configuration files */
 #cmakedefine CLANG_CONFIG_FILE_SYSTEM_DIR "${CLANG_CONFIG_FILE_SYSTEM_DIR}"
 #cmakedefine CLANG_CONFIG_FILE_USER_DIR "${CLANG_CONFIG_FILE_USER_DIR}"

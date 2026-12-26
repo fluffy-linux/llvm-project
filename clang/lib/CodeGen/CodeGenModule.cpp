@@ -1016,7 +1016,8 @@ void CodeGenModule::Release() {
   if (LangOpts.Sanitize.has(SanitizerKind::KCFI))
     finalizeKCFITypes();
   emitAtAvailableLinkGuard();
-  if (Context.getTargetInfo().getTriple().isWasm())
+  if (Context.getTargetInfo().getTriple().isWasm() &&
+      !Context.getTargetInfo().getTriple().isGNUEnvironment())
     EmitMainVoidAlias();
 
   if (getTriple().isAMDGPU() ||

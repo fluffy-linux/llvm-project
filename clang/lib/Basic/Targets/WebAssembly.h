@@ -161,15 +161,17 @@ private:
   bool hasInt128Type() const final { return true; }
 
   IntType getIntTypeByWidth(unsigned BitWidth, bool IsSigned) const final {
-    // WebAssembly prefers long long for explicitly 64-bit integers.
-    return BitWidth == 64 ? (IsSigned ? SignedLongLong : UnsignedLongLong)
+    // WebAssembly prefers long long for explicitly 64-bit integers, but Linux
+    // long.
+    return BitWidth == 64 ? (IsSigned ? getInt64Type() : getUInt64Type())
                           : TargetInfo::getIntTypeByWidth(BitWidth, IsSigned);
   }
 
   IntType getLeastIntTypeByWidth(unsigned BitWidth, bool IsSigned) const final {
-    // WebAssembly uses long long for int_least64_t and int_fast64_t.
+    // WebAssembly uses long long for int_least64_t and int_fast64_t, but Linux
+    // long.
     return BitWidth == 64
-               ? (IsSigned ? SignedLongLong : UnsignedLongLong)
+               ? (IsSigned ? getInt64Type() : getUInt64Type())
                : TargetInfo::getLeastIntTypeByWidth(BitWidth, IsSigned);
   }
 

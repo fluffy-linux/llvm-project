@@ -85,8 +85,9 @@ static CCMangling getCallingConvMangling(const ASTContext &Context,
   const llvm::Triple &Triple = TI.getTriple();
 
   // On wasm, the argc/argv form of "main" is renamed so that the startup code
-  // can call it with the correct function signature.
-  if (Triple.isWasm())
+  // can call it with the correct function signature.  Not for a GNU system,
+  // where it is called through its address.
+  if (Triple.isWasm() && !Triple.isGNUEnvironment())
     if (const FunctionDecl *FD = dyn_cast<FunctionDecl>(ND))
       if (FD->isMain() && FD->getNumParams() == 2)
         return CCM_WasmMainArgcArgv;

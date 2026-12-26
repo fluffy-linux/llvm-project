@@ -218,6 +218,15 @@ set(CLANG_RESOURCE_DIR "" CACHE STRING
 set(C_INCLUDE_DIRS "" CACHE STRING
   "Colon separated list of directories clang will search for headers.")
 
+# For wasm64-linux-gnu.  In the lists "=" at a directory's beginning stands for
+# the sysroot, and a component "*" for every directory that is there.
+set(WASM_LINUX_INCLUDE_DIRS "" CACHE STRING
+  "Colon separated list of directories clang will search for headers (wasm64-linux-gnu; default: as for every Linux).")
+set(WASM_LINUX_LIBRARY_DIRS "" CACHE STRING
+  "Colon separated list of directories clang will search for libraries, before those of every Linux (wasm64-linux-gnu).")
+set(WASM_LINUX_DYNAMIC_LINKER "" CACHE STRING
+  "The dynamic linker that clang names in programs (wasm64-linux-gnu; default: /lib/ld-linux-wasm64.so.1).")
+
 set(USE_DEPRECATED_GCC_INSTALL_PREFIX OFF CACHE BOOL "Temporary workaround before GCC_INSTALL_PREFIX is completely removed")
 set(GCC_INSTALL_PREFIX "" CACHE PATH "Directory where gcc is installed." )
 set(DEFAULT_SYSROOT "" CACHE STRING

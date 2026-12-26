@@ -141,6 +141,10 @@ static const EHPersonality &getCPersonality(const TargetInfo &Target,
     return EHPersonality::GNU_C;
   if (CGOpts.hasSEHExceptions())
     return EHPersonality::GNU_C_SEH;
+  // The only one that the WebAssembly back end knows.  C has nothing but
+  // cleanups, which never call it.
+  if (CGOpts.hasWasmExceptions())
+    return EHPersonality::GNU_Wasm_CPlusPlus;
   return EHPersonality::GNU_C;
 }
 

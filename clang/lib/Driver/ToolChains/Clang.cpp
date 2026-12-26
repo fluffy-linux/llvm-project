@@ -2263,8 +2263,9 @@ void Clang::AddLanaiTargetArgs(const ArgList &Args,
 
 void Clang::AddWebAssemblyTargetArgs(const ArgList &Args,
                                      ArgStringList &CmdArgs) const {
-  // Default to "hidden" visibility.
-  if (!Args.hasArg(options::OPT_fvisibility_EQ,
+  // Default to "hidden" visibility, but not where there are shared libraries.
+  if (!getToolChain().getTriple().isGNUEnvironment() &&
+      !Args.hasArg(options::OPT_fvisibility_EQ,
                    options::OPT_fvisibility_ms_compat))
     CmdArgs.push_back("-fvisibility=hidden");
 }
@@ -5614,7 +5615,8 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
   // Otherwise use Clang's traditional behavior: like
   // -fno-semantic-interposition but local aliases are not used. So references
   // can be interposed if not optimized out.
-  if (Triple.isOSBinFormatELF()) {
+  if (Triple.isOSBinFormatELF() ||
+      (Triple.isWasm() && Triple.isGNUEnvironment())) {
     Arg *A = Args.getLastArg(options::OPT_fsemantic_interposition,
                              options::OPT_fno_semantic_interposition);
     if (RelocationModel != llvm::Reloc::Static && !IsPIE) {
@@ -7386,6 +7388,9 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
       break;
     case llvm::ExceptionHandling::WinEH:
       CmdArgs.push_back("-exception-model=seh");
+      break;
+    case llvm::ExceptionHandling::Wasm:
+      CmdArgs.push_back("-exception-model=wasm");
       break;
     }
   }

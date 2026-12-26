@@ -639,3 +639,98 @@ void WebAssembly::addLibStdCXXIncludePaths(
   // Third the backward one.
   addSystemInclude(DriverArgs, CC1Args, LibPath + "/c++/" + Version + "/backward");
 }
+
+/// The directories that this clang was built to look into
+/// (WASM_LINUX_INCLUDE_DIRS, WASM_LINUX_LIBRARY_DIRS: a list, separated by
+/// colons), as they are now: "=" at a
+/// directory's beginning stands for the sysroot, and a component "*" for every
+/// directory that is there.
+static std::vector<std::string> configuredDirs(const Driver &D,
+                                               StringRef List) {
+  std::vector<std::string> Dirs;
+  for (StringRef Dir : llvm::split(List, ':')) {
+    if (Dir.empty())
+      continue;
+    std::vector<std::string> Found(1, Dir.consume_front("=") ? D.SysRoot : "");
+    for (StringRef Component : llvm::split(Dir, '/')) {
+      if (Component.empty())
+        continue;
+      std::vector<std::string> Next;
+      for (const std::string &Parent : Found) {
+        if (Component != "*") {
+          Next.push_back(Parent + "/" + Component.str());
+          continue;
+        }
+        size_t First = Next.size();
+        std::error_code EC;
+        for (llvm::vfs::directory_iterator I = D.getVFS().dir_begin(Parent, EC),
+                                           E;
+             !EC && I != E; I.increment(EC))
+          if (!llvm::sys::path::filename(I->path()).starts_with("."))
+            Next.push_back(I->path().str());
+        llvm::sort(Next.begin() + First, Next.end());
+      }
+      Found = std::move(Next);
+    }
+    for (std::string &F : Found)
+      if (D.getVFS().exists(F))
+        Dirs.push_back(std::move(F));
+  }
+  return Dirs;
+}
+
+WebAssemblyLinux::WebAssemblyLinux(const Driver &D, const llvm::Triple &Triple,
+                                   const ArgList &Args)
+    : Linux(D, Triple, Args) {
+  for (std::string &Dir : configuredDirs(D, WASM_LINUX_LIBRARY_DIRS))
+    getFilePaths().push_back(std::move(Dir));
+}
+
+std::string WebAssemblyLinux::getDynamicLinker(const ArgList &Args) const {
+  StringRef Configured = WASM_LINUX_DYNAMIC_LINKER;
+  return Configured.empty() ? "/lib/ld-linux-wasm64.so.1" : Configured.str();
+}
+
+void WebAssemblyLinux::addClangTargetOptions(const ArgList &DriverArgs,
+                                             ArgStringList &CC1Args,
+                                             Action::OffloadKind Kind) const {
+  Linux::addClangTargetOptions(DriverArgs, CC1Args, Kind);
+  // Threads, exceptions, longjmp and vectors need no option, and all objects fit
+  // together.  Features that are named on the command line come later, and win.
+  for (const char *Feature : {"+atomics", "+exception-handling", "+simd128"}) {
+    CC1Args.push_back("-target-feature");
+    CC1Args.push_back(Feature);
+  }
+  for (const char *Option :
+       {"-wasm-enable-eh", "-wasm-enable-sjlj", "-wasm-use-legacy-eh=false"}) {
+    CC1Args.push_back("-mllvm");
+    CC1Args.push_back(Option);
+  }
+}
+
+void WebAssemblyLinux::AddClangSystemIncludeArgs(const ArgList &DriverArgs,
+                                                 ArgStringList &CC1Args) const {
+  if (StringRef(WASM_LINUX_INCLUDE_DIRS).empty())
+    return Linux::AddClangSystemIncludeArgs(DriverArgs, CC1Args);
+  if (DriverArgs.hasArg(options::OPT_nostdinc))
+    return;
+  if (!DriverArgs.hasArg(options::OPT_nobuiltininc)) {
+    SmallString<128> Dir(getDriver().ResourceDir);
+    llvm::sys::path::append(Dir, "include");
+    addSystemInclude(DriverArgs, CC1Args, Dir);
+  }
+  if (DriverArgs.hasArg(options::OPT_nostdlibinc))
+    return;
+  for (const std::string &Dir : configuredDirs(getDriver(), WASM_LINUX_INCLUDE_DIRS))
+    addExternCSystemInclude(DriverArgs, CC1Args, Dir);
+}
+
+void WebAssemblyLinux::addLibCxxIncludePaths(const ArgList &DriverArgs,
+                                             ArgStringList &CC1Args) const {
+  for (const std::string &Dir : configuredDirs(getDriver(), WASM_LINUX_INCLUDE_DIRS)) {
+    std::string Version = detectLibcxxVersion(Dir);
+    if (!Version.empty())
+      return addSystemInclude(DriverArgs, CC1Args, Dir + "/c++/" + Version);
+  }
+  Linux::addLibCxxIncludePaths(DriverArgs, CC1Args);
+}

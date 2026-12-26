@@ -639,6 +639,8 @@ const char *tools::getLDMOption(const llvm::Triple &T, const ArgList &Args) {
     return "elf64ve";
   case llvm::Triple::csky:
     return "cskyelf_linux";
+  case llvm::Triple::wasm64:
+    return "wasm64";
   default:
     return nullptr;
   }
@@ -2054,7 +2056,9 @@ tools::ParsePICArgs(const ToolChain &ToolChain, const ArgList &Args) {
         IsPICLevelTwo =
             O.matches(options::OPT_fPIE) || O.matches(options::OPT_fPIC);
       } else {
-        PIE = PIC = false;
+        // Without page tables a program lies where there is room for it.
+        PIE = PIC = IsPICLevelTwo =
+            Triple.isWasm() && Triple.isGNUEnvironment();
         if (EffectiveTriple.isPS()) {
           Arg *ModelArg = Args.getLastArg(options::OPT_mcmodel_EQ);
           StringRef Model = ModelArg ? ModelArg->getValue() : "";

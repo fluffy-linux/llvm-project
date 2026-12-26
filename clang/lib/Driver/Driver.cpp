@@ -6872,6 +6872,9 @@ const ToolChain &Driver::getToolChain(const ArgList &Args,
         TC = std::make_unique<toolchains::OHOS>(*this, Target, Args);
       else if (Target.isWALI())
         TC = std::make_unique<toolchains::WebAssembly>(*this, Target, Args);
+      else if (Target.isWasm())
+        TC = std::make_unique<toolchains::WebAssemblyLinux>(*this, Target,
+                                                             Args);
       else if (Target.isLFI())
         TC = std::make_unique<toolchains::LFILinux>(*this, Target, Args);
       else

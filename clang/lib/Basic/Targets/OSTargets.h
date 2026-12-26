@@ -940,6 +940,21 @@ public:
   }
 };
 
+// WebAssembly as one more machine of Linux (wasm64-linux-gnu): the types and
+// macros that C programs see are those of its other 64-bit machines.
+template <typename Target>
+class LLVM_LIBRARY_VISIBILITY WebAssemblyLinuxTargetInfo
+    : public LinuxTargetInfo<Target> {
+public:
+  explicit WebAssemblyLinuxTargetInfo(const llvm::Triple &Triple,
+                                      const TargetOptions &Opts)
+      : LinuxTargetInfo<Target>(Triple, Opts) {
+    this->TheCXXABI.set(TargetCXXABI::WebAssembly);
+    this->HasFloat128 = true;
+    this->IntMaxType = this->Int64Type = TargetInfo::SignedLong;
+  }
+};
+
 // WASIp1 target
 template <typename Target>
 class LLVM_LIBRARY_VISIBILITY WASIP1TargetInfo
